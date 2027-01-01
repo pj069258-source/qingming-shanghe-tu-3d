@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>清明上河圖 · 3D 長卷</title>
+<style>
+  :root {
+    --paper: #e7d6b2;
+    --paper-light: #f3e8cc;
+    --ink: #49372a;
+    --red: #8e3428;
+    --gold: #a77b43;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body {
+    background: #d8c59f;
+    color: var(--ink);
+    font-family: "Noto Serif CJK TC", "Songti TC", "Microsoft JhengHei", serif;
+  }
+  #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; }
+  #scene:active { cursor: grabbing; }
+  .panel {
+    background: rgba(239, 225, 193, .88);
+    border: 1px solid rgba(112, 79, 43, .42);
+    box-shadow: 0 5px 22px rgba(60, 42, 20, .16);
+    backdrop-filter: blur(8px);
+  }
+  #title {
+    position: fixed; top: 20px; left: 22px; z-index: 4;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 13px 9px 9px;
+    background: rgba(239, 225, 193, .82);
+    border: 1px solid rgba(112, 79, 43, .35);
+    box-shadow: 0 4px 18px rgba(70, 42, 20, .12);
+    pointer-events: none;
+  }
+  #title .seal {
+    display: grid; place-items: center; width: 38px; height: 38px;
+    color: #f1dfbd; background: var(--red); border: 2px solid #b76a4c;
+    font-size: 15px; letter-spacing: 2px; writing-mode: vertical-rl;
+  }
+  #title h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: 5px; }
+  #title p { margin: 3px 0 0; font-size: 11px; letter-spacing: 2px; opacity: .68; }
+  #thumbnail-panel {
+    position: fixed; z-index: 5; top: 18px; left: 50%; transform: translateX(-50%);
+    width: min(900px, 56vw); padding: 7px 9px 9px;
+    background: rgba(239, 225, 193, .9);
+    border: 1px solid rgba(112, 79, 43, .45);
+    box-shadow: 0 5px 22px rgba(70, 42, 20, .18);
+  }
+  .panel-caption {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 0 2px 6px; font-size: 11px; letter-spacing: 2px;
+  }
+  .panel-caption span:last-child { opacity: .58; letter-spacing: 1px; }
+  #thumbnail {
+    position: relative; height: 58px; overflow: visible;
+    border: 1px solid #9b7a4d; background: #c7ad7d; cursor: ew-resize;
+    touch-action: none;
+  }
+  #thumbnail img { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; }
+  #thumbnail-view {
+    position: absolute; top: -4px; bottom: -4px; left: 20%; width: 18%;
+    min-width: 22px; border: 2px solid var(--red);
+    background: rgba(142, 52, 40, .12);
+    box-shadow: 0 0 0 1px rgba(243, 232, 204, .7), 0 0 12px rgba(142, 52, 40, .25);
+    pointer-events: none;
+  }
+  #tools {
+    position: fixed; z-index: 5; top: 20px; right: 22px;
+    display: flex; gap: 6px; padding: 7px;
+    background: rgba(239, 225, 193, .84); border: 1px solid rgba(112, 79, 43, .35);
+  }
+  #tools button {
+    appearance: none; border: 1px solid #a98a5d; border-radius: 2px;
+    padding: 7px 10px; color: var(--ink); background: rgba(247, 237, 211, .75);
+    font: 12px/1 "Noto Serif CJK TC", "Microsoft JhengHei", serif;
+    letter-spacing: 1px; cursor: pointer;
+  }
+  #tools button:hover { background: #f7edda; border-color: var(--red); }
+  #location {
+    position: fixed; z-index: 4; left: 24px; bottom: 112px;
+    padding: 7px 12px; color: #f0e2c4; background: rgba(73, 55, 42, .65);
+    border-left: 3px solid #b98a52; font-size: 13px; letter-spacing: 3px;
+    pointer-events: none;
+  }
+  #timeline {
+    position: fixed; z-index: 6; bottom: 24px; left: 50%; transform: translateX(-50%);
+    width: min(1000px, 76vw); padding: 11px 16px 9px;
+    background: rgba(239, 225, 193, .92); border: 1px solid rgba(112, 79, 43, .48);
+    box-shadow: 0 5px 22px rgba(70, 42, 20, .2);
+  }
+  .timeline-top { display: flex; justify-content: space-between; margin-bottom: 7px; font-size: 12px; letter-spacing: 2px; }
+  #progress-label { color: var(--red); font-variant-numeric: tabular-nums; }
+  #progress {
+    appearance: none; display: block; width: 100%; height: 18px; margin: 0;
+    background: transparent; cursor: ew-resize; touch-action: none;
+  }
+  #progress::-webkit-slider-runnable-track { height: 5px; background: #b99b6c; border: 1px solid #8c6b42; }
+  #progress::-webkit-slider-thumb {
+    appearance: none; width: 15px; height: 21px; margin-top: -9px;
+    background: var(--red); border: 2px solid #f0dfbb; border-radius: 2px;
+    box-shadow: 0 1px 4px rgba(60, 35, 20, .35);
+  }
+  #progress::-moz-range-track { height: 5px; background: #b99b6c; border: 1px solid #8c6b42; }
+  #progress::-moz-range-thumb { width: 13px; height: 19px; background: var(--red); border: 2px solid #f0dfbb; border-radius: 2px; }
+  .timeline-ticks { display: flex; justify-content: space-between; margin-top: 3px; color: #80684c; font-size: 10px; letter-spacing: 1px; }
+  #hint {
+    position: fixed; z-index: 4; right: 24px; bottom: 112px;
+    color: rgba(73, 55, 42, .72); font: 11px/1.7 "Noto Serif CJK TC", "Microsoft JhengHei", serif;
+    letter-spacing: 1px; text-align: right; pointer-events: none;
+  }
+  #loading {
+    position: fixed; z-index: 20; inset: 0; display: grid; place-items: center;
+    background: #dfcda9; color: #6c4d32; font-size: 16px; letter-spacing: 5px;
+    transition: opacity .35s;
+  }
+  @media (max-width: 1100px) {
+    #thumbnail-panel { width: 52vw; }
+    #title p { display: none; }
+    #title h1 { font-size: 17px; }
+    #tools button { padding: 6px 7px; font-size: 11px; }
+  }
+  @media (max-width: 760px) {
+    #title { top: 10px; left: 10px; }
+    #title .seal { width: 30px; height: 30px; font-size: 12px; }
+    #title h1 { font-size: 14px; letter-spacing: 2px; }
+    #thumbnail-panel { top: 76px; width: calc(100vw - 28px); }
+    #tools { top: 10px; right: 10px; }
+    #tools button:nth-child(3) { display: none; }
+    #timeline { bottom: 12px; width: calc(100vw - 28px); }
+    #hint { display: none; }
+    #location { bottom: 108px; left: 14px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="title">
+  <div class="seal">清明</div>
+  <div><h1>清明上河圖</h1><p>沿河而行 · 三維長卷</p></div>
+</div>
+<div id="thumbnail-panel">
+  <div class="panel-caption"><span>全卷縮略圖</span><span>點擊或拖曳定位</span></div>
+  <div id="thumbnail">
+    <img src="assets/qingming/alongtheriver-thumb.jpg" alt="清明上河圖全卷縮略圖" title="原畫素材：Wikimedia Commons（公共領域）" draggable="false">
+    <!-- 原畫：https://commons.wikimedia.org/wiki/File:Alongtheriver_QingMing.jpg（公共領域） -->
+    <div id="thumbnail-view"></div>
+  </div>
+</div>
+<div id="tools">
+  <button id="zoom-in" type="button">近看</button>
+  <button id="zoom-out" type="button">遠看</button>
+  <button id="reset-view" type="button">復原</button>
+</div>
+<div id="location">城門 · 北宋東京</div>
+<div id="timeline">
+  <div class="timeline-top"><span id="chapter">城門與街市</span><span id="progress-label">00%</span></div>
+  <input id="progress" type="range" min="0" max="1000" value="380" aria-label="清明上河圖進度">
+  <div class="timeline-ticks"><span>郊外</span><span>城門</span><span>街市</span><span>虹橋</span><span>河市</span><span>村落</span></div>
+</div>
+<div id="hint">左鍵拖曳：平移長卷<br>右鍵拖曳：環視 · 滾輪：近看／遠看</div>
+<div id="loading">正在展開長卷…</div>
+<script src="assets/qingming/vendor/three.min.js"></script>
+<script src="assets/qingming/vendor/OrbitControls.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = THREE;
+  const canvas = document.getElementById('scene');
+  const renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.80;
+
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xdcc9a4);
+  scene.fog = new T.Fog(0xdcc9a4, 125, 390);
+  const camera = new T.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1200);
+  const controls = new T.OrbitControls(camera, canvas);
+  controls.enableDamping = false;
+  controls.autoRotate = false;
+  controls.enablePan = true;
+  controls.enableZoom = true;
+  controls.enableRotate = true;
+  controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
+  controls.touches = { ONE: T.TOUCH.PAN, TWO: T.TOUCH.DOLLY_ROTATE };
+  controls.minDistance = 9;
+  controls.maxDistance = 190;
+  controls.minPolarAngle = 0.16;
+  controls.maxPolarAngle = Math.PI * 0.485;
+
+  const LENGTH = 300;
+  const HALF = LENGTH / 2;
+  const initialTarget = new T.Vector3(-52, 2.2, 3);
+  const initialOffset = new T.Vector3(-20, 50, 90);
+  controls.target.copy(initialTarget);
+  camera.position.copy(initialTarget).add(initialOffset);
+  controls.update();
+
+  const hemi = new T.HemisphereLight(0xffe8bd, 0x59634e, 0.58);
+  scene.add(hemi);
+  const sun = new T.DirectionalLight(0xffd59a, 0.78);
+  sun.position.set(-70, 100, 80);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -180;
+  sun.shadow.camera.right = 180;
+  sun.shadow.camera.top = 100;
+  sun.shadow.camera.bottom = -100;
+  sun.shadow.camera.far = 400;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun);
+  const fill = new T.DirectionalLight(0xa7c4b5, 0.24);
+  fill.position.set(80, 40, -90);
+  scene.add(fill);
+
+  let seed = 20240304;
+  function rnd() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  function range(a, b) { return a + (b - a) * rnd(); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  const materials = {};
+  function M(color, options) {
+    const opts = options || {};
+    const key = color + '|' + JSON.stringify(opts);
+    if (!materials[key]) {
+      materials[key] = new T.MeshStandardMaterial({
+        color: color,
+        roughness: opts.roughness === undefined ? 0.86 : opts.roughness,
+        metalness: opts.metalness || 0,
+        transparent: !!opts.transparent,
+        opacity: opts.opacity === undefined ? 1 : opts.opacity,
+        side: opts.side || T.FrontSide,
+        emissive: opts.emissive || 0x000000,
+        emissiveIntensity: opts.emissiveIntensity || 0
+      });
+    }
+    return materials[key];
+  }
+  const GEO = {
+    box: new T.BoxGeometry(1, 1, 1),
+    sphere: new T.SphereGeometry(1, 12, 8),
+    ico: new T.IcosahedronGeometry(1, 1),
+    cylinder: new T.CylinderGeometry(1, 1, 1, 12),
+    cone: new T.ConeGeometry(1, 1, 12),
+    torus: new T.TorusGeometry(1, 0.12, 8, 24)
+  };
+  function mesh(geo, material, parent, x, y, z, sx, sy, sz) {
+    const m = new T.Mesh(geo, material);
+    m.position.set(x || 0, y || 0, z || 0);
+    m.scale.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+  function box(parent, w, h, d, color, x, y, z, options) {
+    return mesh(GEO.box, M(color, options), parent, x, y, z, w, h, d);
+  }
+  function sphere(parent, r, color, x, y, z, sx, sy, sz, options) {
+    return mesh(GEO.sphere, M(color, options), parent, x, y, z, r * (sx || 1), r * (sy || 1), r * (sz || 1));
+  }
+  function ico(parent, r, color, x, y, z, sx, sy, sz) {
+    return mesh(GEO.ico, M(color), parent, x, y, z, r * (sx || 1), r * (sy || 1), r * (sz || 1));
+  }
+  function cyl(parent, r, h, color, x, y, z, options) {
+    return mesh(GEO.cylinder, M(color, options), parent, x, y, z, r, h, r);
+  }
+  function taper(parent, rt, rb, h, color, x, y, z, segments) {
+    const m = new T.Mesh(new T.CylinderGeometry(rt, rb, h, segments || 12), M(color));
+    m.position.set(x || 0, y || 0, z || 0);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+  function cone(parent, r, h, color, x, y, z) {
+    return mesh(GEO.cone, M(color), parent, x, y, z, r, h, r);
+  }
+  const UP = new T.Vector3(0, 1, 0);
+  function rod(parent, a, b, r, color) {
+    const start = new T.Vector3(a[0], a[1], a[2]);
+    const end = new T.Vector3(b[0], b[1], b[2]);
+    const dir = end.clone().sub(start);
+    const m = mesh(GEO.cylinder, M(color), parent, 0, 0, 0, r, dir.length(), r);
+    m.position.copy(start).add(end).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(UP, dir.normalize());
+    return m;
+  }
+  function group(parent, x, y, z) {
+    const g = new T.Group();
+    g.position.set(x || 0, y || 0, z || 0);
+    parent.add(g);
+    return g;
+  }
+
+  function paperTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#c7ad7d';
+    g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 15000; i++) {
+      const a = range(0.025, 0.11);
+      g.fillStyle = 'rgba(91,65,37,' + a + ')';
+      g.fillRect(range(0, 512), range(0, 512), range(0.4, 2.2), range(0.4, 1.4));
+    }
+    g.strokeStyle = 'rgba(255,244,211,.16)';
+    for (let i = 0; i < 180; i++) {
+      g.beginPath();
+      const y = range(0, 512);
+      g.moveTo(0, y);
+      g.bezierCurveTo(140, y + range(-3, 3), 350, y + range(-3, 3), 512, y + range(-2, 2));
+      g.stroke();
+    }
+    const tex = new T.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(14, 4);
+    return tex;
+  }
+  const paper = new T.MeshStandardMaterial({ color: 0xc4a878, map: paperTexture(), roughness: 1 });
+  const roofMaterial = new T.MeshStandardMaterial({ color: 0x625044, roughness: 0.9 });
+
+  // ComfyUI Flux Schnell 生成的材質；載入失敗時保留原有備用材質。
+  function loadSceneTexture(path, repeatX, repeatY, material, color) {
+    new T.TextureLoader().load(path, function (tex) {
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.encoding = T.sRGBEncoding;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      material.map = tex;
+      if (color !== undefined) material.color.set(color);
+      material.needsUpdate = true;
+    });
+  }
+
+  loadSceneTexture('assets/qingming/paper-texture.png', 14, 4, paper, 0xc7ad7d);
+  loadSceneTexture('assets/qingming/roof-texture.png', 2, 2, roofMaterial, 0xb98f68);
+
+  const ground = new T.Mesh(new T.BoxGeometry(LENGTH + 14, 0.8, 78), paper);
+  ground.position.y = -0.55;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  box(scene, LENGTH + 16, 0.28, 1.1, 0x8c6842, 0, -0.05, 38.5);
+  box(scene, LENGTH + 16, 0.28, 1.1, 0x8c6842, 0, -0.05, -38.5);
+  box(scene, 1.1, 0.28, 78, 0x8c6842, -HALF - 6, -0.05, 0);
+  box(scene, 1.1, 0.28, 78, 0x8c6842, HALF + 6, -0.05, 0);
+
+  function riverZ(x) { return 5.2 * Math.sin(x * 0.035) + 3.1 * Math.sin(x * 0.011 + 1.4); }
+  function riverWidth(x) { return 15.5 + 3.2 * Math.sin(x * 0.045 + 2); }
+  function ribbon(offset, width, color, y, opacity) {
+    const vertices = [];
+    const indices = [];
+    const n = 180;
+    for (let i = 0; i <= n; i++) {
+      const x = -HALF + LENGTH * i / n;
+      const z = riverZ(x) + offset;
+      const w = width === 'river' ? riverWidth(x) : width;
+      vertices.push(x, y, z - w / 2, x, y, z + w / 2);
+      if (i < n) {
+        const k = i * 2;
+        indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const m = new T.Mesh(geo, M(color, { transparent: opacity !== undefined, opacity: opacity === undefined ? 1 : opacity, roughness: 0.42 }));
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+  ribbon(-riverWidth(0) / 2 - 2.2, 4.2, 0x9b8058, 0.02);
+  ribbon(riverWidth(0) / 2 + 2.2, 4.2, 0x9b8058, 0.02);
+  const water = ribbon(0, 'river', 0x456f6c, 0.16, 0.96);
+  water.material.roughness = 0.28;
+  water.material.metalness = 0.08;
+  ribbon(0, 0.32, 0x9fc4b5, 0.19, 0.5);
+  ribbon(-24, 7.2, 0xa88b5e, 0.04);
+  ribbon(24, 7.2, 0xa88b5e, 0.04);
+
+  for (let x = -HALF + 3; x < HALF; x += 5.2) {
+    for (const side of [-1, 1]) {
+      const z = riverZ(x) + side * 24 + range(-1.4, 1.4);
+      const stone = box(scene, range(2.8, 4.6), 0.12, range(1.1, 2.1), rnd() > 0.5 ? 0xb49a71 : 0xc0a77d, x, 0.12, z);
+      stone.rotation.y = range(-0.18, 0.18);
+    }
+  }
+
+  const animatedPeople = [];
+  const animatedBoats = [];
+  const animatedTrees = [];
+  const animatedAnimals = [];
+  const animatedProps = [];
+
+  // 水面波紋、蓮葉與河岸蘆葦
+  for (let i = 0; i < 85; i++) {
+    const x = range(-HALF, HALF);
+    const z = riverZ(x) + range(-riverWidth(x) * 0.38, riverWidth(x) * 0.38);
+    const ripple = box(scene, range(0.8, 2.8), 0.025, 0.055, 0x9fc4b5, x, 0.215, z, { transparent: true, opacity: 0.48 });
+    ripple.rotation.y = range(-0.25, 0.25);
+    animatedProps.push({ group: ripple, phase: rnd() * 6, kind: 'ripple', baseX: x, baseScaleX: ripple.scale.x });
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = range(-HALF, HALF);
+    const z = riverZ(x) + range(-riverWidth(x) * 0.32, riverWidth(x) * 0.32);
+    cyl(scene, range(0.25, 0.48), 0.035, 0x657b4d, x, 0.22, z);
+    if (i % 3 === 0) sphere(scene, 0.12, 0xb77b72, x + 0.15, 0.34, z, 1, 0.7, 1);
+  }
+  for (let x = -HALF + 4; x < HALF; x += 7.5) {
+    for (const side of [-1, 1]) {
+      const z = riverZ(x) + side * (riverWidth(x) / 2 + 2.0);
+      for (let j = 0; j < 3; j++) {
+        rod(scene, [x + j * 0.22, 0.1, z], [x + j * 0.22 + range(-0.25, 0.25), range(0.65, 1.35), z + range(-0.2, 0.2)], 0.035, j % 2 ? 0x6f7d4d : 0x89905a);
+      }
+    }
+  }
+
+  function signTexture(text, bg, fg) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = bg || '#d8bd88'; g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = fg || '#503526'; g.lineWidth = 7; g.strokeRect(8, 8, 240, 112);
+    g.fillStyle = fg || '#503526';
+    g.font = 'bold 64px "SimSun", "Noto Serif CJK TC", serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 128, 68);
+    const tex = new T.CanvasTexture(c);
+    return tex;
+  }
+  function sign(parent, text, w, h, x, y, z, bg, fg) {
+    const material = new T.MeshBasicMaterial({ map: signTexture(text, bg, fg), side: T.DoubleSide });
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), material);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+
+  function roof(parent, w, d, h, y, color) {
+    const g = group(parent, 0, y, 0);
+    const dark = 0x4c4035;
+    const angle = Math.atan2(h, d / 2);
+    const panelLength = Math.sqrt((d / 2) * (d / 2) + h * h);
+    for (const side of [-1, 1]) {
+      const panel = box(g, w + 1.2, 0.28, panelLength, color || 0x625044, 0, h / 2, side * d / 4);
+      panel.material = roofMaterial;
+      panel.rotation.x = side * angle;
+      for (let j = -Math.floor(w / 2); j <= Math.floor(w / 2); j++) {
+        const rib = box(g, 0.09, 0.1, panelLength * 0.96, dark, j * 0.72, h / 2 + 0.2, side * d / 4);
+        rib.rotation.x = side * angle;
+      }
+      const eave = box(g, w + 1.8, 0.22, 0.42, dark, 0, 0.02, side * (d / 2 + 0.35));
+      eave.rotation.z = 0.025 * side;
+      for (const sx of [-1, 1]) {
+        rod(g, [sx * (w / 2 + 0.3), 0.1, side * (d / 2 + 0.2)], [sx * (w / 2 + 0.85), 0.65, side * (d / 2 + 0.65)], 0.09, dark);
+        sphere(g, 0.18, dark, sx * (w / 2 + 0.85), 0.67, side * (d / 2 + 0.65));
+      }
+    }
+    rod(g, [-w / 2 - 0.7, h + 0.12, 0], [w / 2 + 0.7, h + 0.12, 0], 0.22, dark);
+    for (const sx of [-1, 1]) {
+      cone(g, 0.28, 0.8, dark, sx * (w / 2 + 0.65), h + 0.48, 0).rotation.z = sx * -0.35;
+    }
+    return g;
+  }
+
+  function lattice(parent, x, y, z, w, h, rotation) {
+    const g = group(parent, x, y, z);
+    g.rotation.y = rotation || 0;
+    box(g, w + 0.25, h + 0.25, 0.16, 0x5b3d29, 0, 0, 0);
+    box(g, w, h, 0.18, 0xd7bd8e, 0, 0, 0.1);
+    for (let i = 1; i < 4; i++) box(g, 0.07, h, 0.08, 0x6b4930, -w / 2 + w * i / 4, 0, 0.22);
+    for (let i = 1; i < 3; i++) box(g, w, 0.07, 0.08, 0x6b4930, 0, -h / 2 + h * i / 3, 0.22);
+    return g;
+  }
+
+  function lantern(parent, x, y, z, scale) {
+    const s = scale || 1;
+    const g = group(parent, x, y, z);
+    g.scale.setScalar(s);
+    rod(g, [0, 0.8, 0], [0, 1.5, 0], 0.035, 0x4c3528);
+    cyl(g, 0.32, 0.62, 0xa33e2e, 0, 0.25, 0, { emissive: 0x5c140c, emissiveIntensity: 0.25 });
+    cyl(g, 0.36, 0.08, 0xd1a34e, 0, 0.59, 0);
+    cyl(g, 0.36, 0.08, 0xd1a34e, 0, -0.09, 0);
+    cone(g, 0.12, 0.28, 0xd1a34e, 0, -0.28, 0).rotation.x = Math.PI;
+    return g;
+  }
+
+  function building(x, z, s, style, index) {
+    const g = group(scene, x, 0, z);
+    g.scale.setScalar(s);
+    if (z > 0) g.rotation.y = Math.PI;
+    const wallColor = style === 'temple' ? 0xb79b70 : (index % 3 === 0 ? 0xd5bd91 : 0xc9ae7e);
+    const wood = index % 2 ? 0x65432e : 0x735037;
+    box(g, 12.5, 0.65, 8.4, 0x817661, 0, 0.32, 0);
+    box(g, 11.2, 0.25, 7.4, 0xa18e6d, 0, 0.76, 0);
+    box(g, 10.2, 5.2, 6.1, wallColor, 0, 3.35, 0);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        box(g, 0.38, 6.2, 0.38, wood, sx * 4.85, 3.55, sz * 2.85);
+        box(g, 0.65, 0.28, 0.65, 0x514337, sx * 4.85, 0.85, sz * 2.85);
+      }
+    }
+    box(g, 10.6, 0.38, 0.42, wood, 0, 5.9, 3.0);
+    box(g, 10.6, 0.38, 0.42, wood, 0, 1.0, 3.0);
+    box(g, 2.25, 3.65, 0.2, 0x4c3428, 0, 2.65, 3.12);
+    box(g, 0.12, 3.65, 0.24, 0x9a7145, 0, 2.65, 3.25);
+    for (const sx of [-1, 1]) {
+      lattice(g, sx * 3.25, 3.35, 3.13, 1.65, 1.8, 0);
+      lantern(g, sx * 4.25, 4.55, 3.45, 0.8);
+    }
+    if (style === 'shop' || style === 'inn') {
+      const awning = box(g, 11.4, 0.16, 2.25, index % 2 ? 0x8b4a37 : 0x6d7651, 0, 3.9, 4.0);
+      awning.rotation.x = 0.18;
+      for (const sx of [-1, 1]) rod(g, [sx * 5.1, 0.8, 4.8], [sx * 5.1, 3.9, 4.8], 0.09, wood);
+      sign(g, style === 'inn' ? '客' : (index % 2 ? '酒' : '茶'), 2.2, 1.1, 0, 5.15, 3.35);
+      box(g, 9.8, 0.18, 1.25, 0x8a6743, 0, 1.45, 3.85);
+      for (let j = -3; j <= 3; j++) sphere(g, 0.22, j % 2 ? 0xa65b37 : 0xc18a45, j * 1.1, 1.75, 3.9, 1, 0.8, 1);
+    }
+    if (style === 'inn') {
+      box(g, 10.8, 0.25, 1.5, wood, 0, 4.1, 3.8);
+      for (let j = -4; j <= 4; j++) box(g, 0.1, 1.0, 0.1, wood, j * 1.15, 4.65, 4.45);
+      box(g, 10.8, 0.12, 0.12, wood, 0, 5.1, 4.45);
+    }
+    if (style === 'temple') {
+      box(g, 3.0, 4.8, 0.25, 0x593b2b, 0, 2.9, 3.18);
+      sign(g, '寺', 1.8, 1.8, 0, 6.0, 3.4, 0x8e3428, 0xe4c68e);
+      lantern(g, -2.0, 4.4, 3.6, 1.1);
+      lantern(g, 2.0, 4.4, 3.6, 1.1);
+    }
+    roof(g, 12.7, 8.2, style === 'temple' ? 3.4 : 2.6, 6.15, style === 'temple' ? 0x4c4540 : 0x625044);
+    if (index % 4 === 0) {
+      const side = group(g, 7.2, 0, -0.5);
+      box(side, 4.2, 3.4, 5.0, wallColor, 0, 2.0, 0);
+      roof(side, 5.0, 6.0, 1.6, 3.75, 0x625044);
+    }
+    return g;
+  }
+
+  function cityGate(x, z) {
+    const g = group(scene, x, 0, z);
+    const shape = new T.Shape();
+    shape.moveTo(-10, 0); shape.lineTo(10, 0); shape.lineTo(10, 13.5); shape.lineTo(-10, 13.5); shape.closePath();
+    const hole = new T.Path();
+    hole.moveTo(-3.2, 0); hole.lineTo(-3.2, 5.8);
+    hole.absarc(0, 5.8, 3.2, Math.PI, 0, true);
+    hole.lineTo(3.2, 0); hole.closePath();
+    shape.holes.push(hole);
+    const geo = new T.ExtrudeGeometry(shape, { depth: 3.2, bevelEnabled: false });
+    geo.translate(0, 0, -1.6);
+    const wall = new T.Mesh(geo, M(0x8b806b));
+    wall.castShadow = true; wall.receiveShadow = true; g.add(wall);
+    for (let y = 1.2; y < 13; y += 1.25) {
+      box(g, 20.2, 0.08, 3.35, 0x716653, 0, y, 0);
+    }
+    for (const sx of [-1, 1]) {
+      box(g, 2.0, 4.8, 0.25, 0x4b3428, sx * 1.65, 2.4, 1.72);
+      for (let j = 0; j < 4; j++) sphere(g, 0.07, 0xb28a4e, sx * 1.65, 0.8 + j * 1.1, 1.9);
+    }
+    roof(g, 22, 6.5, 3.2, 13.55, 0x51483f);
+    for (let x0 = -9; x0 <= 9; x0 += 2.25) box(g, 1.1, 1.0, 1.0, 0x817661, x0, 14.0, -2.0);
+    sign(g, '東門', 4.2, 1.5, 0, 11.7, 1.85, 0x8e3428, 0xe4c68e);
+    lantern(g, -5.5, 10.2, 2.0, 1.25);
+    lantern(g, 5.5, 10.2, 2.0, 1.25);
+    return g;
+  }
+
+  function bridge(x) {
+    const g = group(scene, x, 0, riverZ(x));
+    const span = 29;
+    const n = 22;
+    const wood = 0x76523a;
+    const dark = 0x4e3829;
+    function deckY(z) { return 1.0 + 4.8 * Math.sin((z / span + 0.5) * Math.PI); }
+    for (let i = 0; i < n; i++) {
+      const z0 = -span / 2 + span * i / n;
+      const z1 = -span / 2 + span * (i + 1) / n;
+      const z = (z0 + z1) / 2;
+      const y = deckY(z);
+      const dy = deckY(z1) - deckY(z0);
+      const plank = box(g, 5.4, 0.32, span / n + 0.12, i % 2 ? wood : 0x86603f, 0, y, z);
+      plank.rotation.x = -Math.atan2(dy, z1 - z0);
+      if (i % 2 === 0) {
+        for (const sx of [-1, 1]) {
+          box(g, 0.22, 1.65, 0.22, dark, sx * 2.55, y + 0.85, z);
+          sphere(g, 0.18, 0x9a7145, sx * 2.55, y + 1.72, z);
+        }
+      }
+      if (i < n - 1) {
+        for (const sx of [-1, 1]) {
+          rod(g, [sx * 2.55, y + 1.25, z], [sx * 2.55, deckY(z1) + 1.25, z1], 0.11, wood);
+          rod(g, [sx * 2.55, y + 0.55, z], [sx * 2.55, deckY(z1) + 0.55, z1], 0.08, dark);
+        }
+      }
+    }
+    for (const sx of [-1, 1]) {
+      const curve = new T.QuadraticBezierCurve3(
+        new T.Vector3(sx * 1.8, 0.35, -span / 2),
+        new T.Vector3(sx * 1.8, 5.0, 0),
+        new T.Vector3(sx * 1.8, 0.35, span / 2)
+      );
+      const arch = new T.Mesh(new T.TubeGeometry(curve, 40, 0.38, 8, false), M(0x817661));
+      arch.castShadow = true; arch.receiveShadow = true; g.add(arch);
+    }
+    for (const z of [-span / 2, span / 2]) {
+      box(g, 7.0, 0.8, 2.0, 0x817661, 0, 0.4, z);
+    }
+    return g;
+  }
+
+  function hullGeometry(length, width, height) {
+    const stations = [-1, -0.78, -0.4, 0, 0.4, 0.78, 1];
+    const vertices = [];
+    const indices = [];
+    for (let i = 0; i < stations.length; i++) {
+      const t = stations[i];
+      const x = t * length / 2;
+      const w = width * (1 - Math.pow(Math.abs(t), 1.7)) * 0.5 + 0.08;
+      vertices.push(x, height, -w, x, height, w, x, 0, 0);
+      if (i < stations.length - 1) {
+        const a = i * 3, b = (i + 1) * 3;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+        indices.push(a + 2, a, b + 2, a, b, b + 2);
+        indices.push(a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function boat(x, scale, kind, phase) {
+    const g = group(scene, x, 0.35, riverZ(x));
+    g.scale.setScalar(scale || 1);
+    const hull = new T.Mesh(hullGeometry(10, 3.4, 1.25), M(0x6b472f));
+    hull.castShadow = true; hull.receiveShadow = true; g.add(hull);
+    box(g, 7.8, 0.18, 2.25, 0x9a7048, 0, 0.55, 0);
+    for (const side of [-1, 1]) {
+      rod(g, [-4.7, 1.3, side * 0.35], [4.7, 1.3, side * 0.35], 0.12, 0x4e3527);
+      for (let j = -3; j <= 3; j++) box(g, 0.1, 0.55, 0.12, 0x4e3527, j * 1.25, 1.0, side * 1.45);
+    }
+    if (kind === 'cargo' || kind === 'passenger') {
+      box(g, 4.2, 1.65, 2.5, 0x8a6242, -0.8, 1.55, 0);
+      roof(g, 4.8, 3.0, 1.0, 2.4, 0x594638);
+      for (const sx of [-1, 1]) lattice(g, sx * 1.1, 1.65, 1.28, 0.85, 0.8, 0);
+    }
+    if (kind === 'sail') {
+      rod(g, [1.8, 1.0, 0], [1.8, 7.0, 0], 0.13, 0x4e3527);
+      const sailShape = new T.Shape();
+      sailShape.moveTo(0, 0); sailShape.lineTo(0, 4.6); sailShape.lineTo(3.0, 0.4); sailShape.closePath();
+      const sail = new T.Mesh(new T.ShapeGeometry(sailShape), M(0xd7c49a, { side: T.DoubleSide }));
+      sail.position.set(1.95, 2.0, 0); g.add(sail);
+      rod(g, [1.95, 6.5, 0], [4.9, 2.3, 0], 0.035, 0x5b4030);
+      rod(g, [1.95, 6.5, 0], [-3.8, 1.3, 0], 0.035, 0x5b4030);
+    }
+    const oars = [];
+    for (const side of [-1, 1]) {
+      const pivot = group(g, -1.5, 1.55, side * 1.25);
+      const oar = rod(pivot, [0, 0, 0], [0, -0.3, side * 4.2], 0.09, 0x5b3d29);
+      box(pivot, 0.35, 0.12, 1.0, 0x5b3d29, 0, -0.3, side * 4.0);
+      oars.push(pivot);
+    }
+    for (let j = 0; j < 3; j++) {
+      cyl(g, 0.42, 0.65, 0x9a7145, -3.4 + j * 1.1, 1.0, 0);
+      cyl(g, 0.45, 0.08, 0x4e3527, -3.4 + j * 1.1, 1.35, 0);
+    }
+    lantern(g, 3.8, 2.0, 0, 0.65);
+    animatedBoats.push({ group: g, baseY: 0.35, phase: phase || 0, oars: oars });
+    return g;
+  }
+
+  function tree(x, z, s, willow, phase) {
+    const g = group(scene, x, 0, z);
+    g.scale.setScalar(s || 1);
+    const trunkColor = 0x65503a;
+    taper(g, 0.28, 0.52, 4.8, trunkColor, 0, 2.4, 0, 9);
+    const branches = [];
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2 + range(-0.3, 0.3);
+      const start = [0, 2.8 + i * 0.25, 0];
+      const end = [Math.cos(a) * range(1.4, 2.8), range(4.5, 6.4), Math.sin(a) * range(1.4, 2.8)];
+      rod(g, start, end, 0.13, trunkColor);
+      branches.push(end);
+    }
+    const leaves = [];
+    if (willow) {
+      for (let i = 0; i < 15; i++) {
+        const a = i / 15 * Math.PI * 2;
+        const r = range(1.0, 3.2);
+        const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+        ico(g, range(0.75, 1.25), i % 3 ? 0x6f8050 : 0x87945d, cx, range(5.0, 6.5), cz, 1.2, 0.65, 1.0);
+        const strand = group(g, cx, 5.6, cz);
+        for (let j = 0; j < 4; j++) {
+          const len = range(1.8, 4.0);
+          rod(strand, [j * 0.18 - 0.25, 0, 0], [j * 0.18 - 0.25 + range(-0.4, 0.4), -len, range(-0.3, 0.3)], 0.035, j % 2 ? 0x7f8e55 : 0x96a064);
+        }
+        leaves.push(strand);
+      }
+    } else {
+      for (let i = 0; i < 18; i++) {
+        const a = range(0, Math.PI * 2), r = range(0, 2.8);
+        ico(g, range(0.75, 1.45), i % 4 === 0 ? 0x87945d : (i % 3 ? 0x65794c : 0x758653), Math.cos(a) * r, range(4.7, 7.0), Math.sin(a) * r, 1.15, 0.85, 1.0);
+      }
+    }
+    animatedTrees.push({ group: g, phase: phase || rnd() * 6, leaves: leaves });
+    return g;
+  }
+
+  function person(parent, x, y, z, s, options) {
+    const opts = options || {};
+    const g = group(parent, x, y, z);
+    g.scale.setScalar(s || 1);
+    const robe = opts.robe || (rnd() > 0.5 ? 0x6c5540 : 0x7b4937);
+    const robe2 = opts.robe2 || 0x4e5950;
+    const skin = 0xc79868;
+    const dark = 0x342c28;
+    const legL = group(g, -0.22, 0.92, 0);
+    const legR = group(g, 0.22, 0.92, 0);
+    for (const leg of [legL, legR]) {
+      cyl(leg, 0.12, 0.72, robe2, 0, -0.34, 0);
+      box(leg, 0.25, 0.16, 0.42, dark, 0, -0.73, 0.12);
+    }
+    taper(g, 0.34, 0.55, 1.25, robe, 0, 1.55, 0, 10);
+    box(g, 0.82, 0.14, 0.48, 0x3f3228, 0, 1.25, 0);
+    box(g, 0.16, 0.18, 0.52, 0xb28a4e, 0, 1.25, 0.02);
+    const armL = group(g, -0.43, 2.02, 0);
+    const armR = group(g, 0.43, 2.02, 0);
+    for (const arm of [armL, armR]) {
+      cyl(arm, 0.11, 0.78, robe, 0, -0.34, 0);
+      sphere(arm, 0.13, skin, 0, -0.79, 0);
+    }
+    const head = group(g, 0, 2.55, 0);
+    sphere(head, 0.34, skin, 0, 0, 0, 0.92, 1.08, 0.92);
+    sphere(head, 0.35, dark, 0, 0.16, -0.03, 1.0, 0.72, 1.0);
+    sphere(head, 0.16, dark, 0, 0.43, -0.08, 1.0, 0.8, 1.0);
+    for (const sx of [-1, 1]) sphere(head, 0.035, dark, sx * 0.12, 0.04, 0.30);
+    cone(head, 0.055, 0.16, skin, 0, -0.03, 0.34).rotation.x = Math.PI / 2;
+    if (opts.hat) {
+      cyl(head, 0.52, 0.08, 0x5b4632, 0, 0.35, 0);
+      cone(head, 0.32, 0.42, 0x5b4632, 0, 0.58, 0);
+    } else if (opts.cap) {
+      box(head, 0.58, 0.18, 0.48, 0x3e342d, 0, 0.34, 0);
+      box(head, 0.42, 0.22, 0.12, 0x3e342d, 0, 0.25, 0.28);
+    }
+    if (opts.carry) {
+      rod(g, [-0.65, 2.25, 0], [0.65, 2.25, 0], 0.07, 0x5b3d29);
+      for (const sx of [-1, 1]) {
+        cyl(g, 0.28, 0.55, 0x9a7145, sx * 0.65, 1.75, 0);
+        armL.rotation.z = -0.8; armR.rotation.z = 0.8;
+      }
+    }
+    const entry = {
+      group: g, legL: legL, legR: legR, armL: armL, armR: armR, head: head,
+      mode: opts.mode || 'idle', base: new T.Vector3(x, y, z), phase: opts.phase === undefined ? rnd() * 6 : opts.phase,
+      speed: opts.speed || range(0.35, 0.7), min: opts.min, max: opts.max, axis: opts.axis || 'x', carry: !!opts.carry
+    };
+    animatedPeople.push(entry);
+    return g;
+  }
+
+  function stall(x, z, color, index) {
+    const g = group(scene, x, 0, z);
+    if (z > 0) g.rotation.y = Math.PI;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) rod(g, [sx * 2.2, 0, sz * 1.3], [sx * 2.2, 3.2, sz * 1.3], 0.09, 0x65432e);
+    box(g, 5.0, 0.22, 3.0, color, 0, 3.25, 0);
+    box(g, 4.4, 0.18, 1.5, 0x8a6743, 0, 1.25, 0);
+    for (const sx of [-1, 1]) rod(g, [sx * 1.8, 0, 0], [sx * 1.8, 1.25, 0], 0.1, 0x65432e);
+    for (let j = 0; j < 6; j++) sphere(g, 0.25, j % 2 ? 0xb65b35 : 0xd09a45, -1.7 + j * 0.65, 1.55, 0.25, 1, 0.8, 1);
+    sign(g, index % 2 ? '果' : '布', 1.3, 0.7, 0, 2.65, 1.55);
+    return g;
+  }
+
+  function cart(x, z, rotation) {
+    const g = group(scene, x, 0, z);
+    g.rotation.y = rotation || 0;
+    box(g, 4.2, 0.35, 2.0, 0x76523a, 0, 1.0, 0);
+    for (const sx of [-1, 1]) {
+      const wheel = mesh(GEO.torus, M(0x4e3829), g, sx * 1.45, 0.75, 1.05, 0.72, 0.72, 0.72);
+      wheel.rotation.y = Math.PI / 2;
+      rod(g, [sx * 1.45, 0.75, 1.05], [sx * 1.45, 0.75, -1.05], 0.08, 0x4e3829);
+    }
+    rod(g, [-1.4, 1.0, -0.7], [-3.8, 0.6, -0.7], 0.1, 0x65432e);
+    rod(g, [-1.4, 1.0, 0.7], [-3.8, 0.6, 0.7], 0.1, 0x65432e);
+    for (let j = 0; j < 4; j++) cyl(g, 0.35, 0.65, 0x9a7145, -1.2 + j * 0.8, 1.5, 0);
+    animatedProps.push({ group: g, phase: rnd() * 6, kind: 'cart' });
+    return g;
+  }
+
+  function well(x, z) {
+    const g = group(scene, x, 0, z);
+    cyl(g, 1.25, 0.85, 0x817661, 0, 0.42, 0);
+    cyl(g, 0.88, 0.88, 0x4c5b55, 0, 0.47, 0);
+    for (const sx of [-1, 1]) rod(g, [sx * 1.0, 0.8, 0], [sx * 1.0, 3.8, 0], 0.12, 0x65432e);
+    roof(g, 3.0, 2.4, 0.8, 3.8, 0x625044);
+    rod(g, [-1.0, 3.1, 0], [1.0, 3.1, 0], 0.08, 0x4e3829);
+    rod(g, [0, 3.1, 0], [0, 1.4, 0], 0.035, 0x4e3829);
+    cyl(g, 0.28, 0.4, 0x76523a, 0, 1.2, 0);
+    return g;
+  }
+
+  function horse(x, z, s, phase) {
+    const g = group(scene, x, 0, z);
+    g.scale.setScalar(s || 1);
+    sphere(g, 1.0, 0x765239, 0, 1.65, 0, 1.65, 0.75, 0.65);
+    rod(g, [1.0, 1.8, 0], [1.65, 2.75, 0], 0.32, 0x765239);
+    sphere(g, 0.48, 0x765239, 1.8, 2.85, 0, 1.2, 0.75, 0.7);
+    box(g, 0.65, 0.25, 0.35, 0x4e3829, 2.12, 2.75, 0);
+    for (const sx of [-1, 1]) cone(g, 0.12, 0.45, 0x4e3829, 1.65 + sx * 0.2, 3.35, 0);
+    const legs = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const leg = group(g, sx * 0.75, 1.25, sz * 0.38);
+      cyl(leg, 0.12, 1.25, 0x65432e, 0, -0.58, 0);
+      box(leg, 0.22, 0.16, 0.3, 0x342c28, 0, -1.2, 0.08);
+      legs.push(leg);
+    }
+    rod(g, [-1.55, 1.8, 0], [-2.15, 0.85, 0], 0.12, 0x3e3028);
+    animatedAnimals.push({ group: g, legs: legs, phase: phase || 0 });
+    return g;
+  }
+
+  function bird(x, z, phase) {
+    const g = group(scene, x, 12, z);
+    const left = box(g, 1.2, 0.08, 0.28, 0x4e4538, -0.55, 0, 0);
+    const right = box(g, 1.2, 0.08, 0.28, 0x4e4538, 0.55, 0, 0);
+    animatedProps.push({ group: g, phase: phase, kind: 'bird', left: left, right: right, baseX: x, baseZ: z });
+  }
+
+  // 郊外田野與遠山
+  for (const side of [-1, 1]) {
+    for (let x = -145; x < -112; x += 4.2) {
+      for (let j = 0; j < 5; j++) box(scene, 3.2, 0.18, 0.35, j % 2 ? 0x7d8751 : 0x969764, x, 0.18, side * (29 + j * 1.25));
+    }
+    for (let x = 112; x < 145; x += 4.2) {
+      for (let j = 0; j < 5; j++) box(scene, 3.2, 0.18, 0.35, j % 2 ? 0x7d8751 : 0x969764, x, 0.18, side * (29 + j * 1.25));
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = range(-HALF, HALF);
+    ico(scene, range(5, 11), i % 2 ? 0x9a9a72 : 0x8e9572, x, range(1, 4), -44 + range(-4, 4), 1.8, 0.65, 1.0);
+  }
+
+  // 沿河樹木，以柳樹為主
+  for (let x = -142; x <= 142; x += range(10, 16)) {
+    const side = rnd() > 0.5 ? 1 : -1;
+    tree(x, riverZ(x) + side * range(12, 16), range(0.75, 1.25), rnd() > 0.28, rnd() * 6);
+  }
+  for (const x of [-132, -108, -76, -42, 18, 52, 92, 132]) tree(x, 34, range(0.9, 1.35), false, rnd() * 6);
+
+  // 街市建築
+  const nearBuildings = [-132, -112, -72, -48, -28, 22, 48, 78, 112, 136];
+  nearBuildings.forEach(function (x, i) {
+    building(x, 31 + range(-2, 2), range(0.82, 1.08), i % 5 === 0 ? 'inn' : (i % 3 === 0 ? 'temple' : 'shop'), i);
+  });
+  const farBuildings = [-120, -88, -58, -32, 28, 58, 88, 118];
+  farBuildings.forEach(function (x, i) {
+    building(x, -31 + range(-2, 2), range(0.82, 1.08), i % 4 === 0 ? 'inn' : 'shop', i + 20);
+  });
+  cityGate(-94, 18);
+  bridge(-10);
+
+  // 市集攤位、井、車隊
+  for (let i = 0; i < 8; i++) stall(-66 + i * 7.2, 17 + (i % 2) * 3, i % 2 ? 0x8b4a37 : 0x6d7651, i);
+  well(-42, 25);
+  well(74, -23);
+  cart(-56, 23, 0.2);
+  cart(38, -22, Math.PI + 0.3);
+  cart(104, 23, -0.4);
+
+  // 河上船隻
+  const boatSpecs = [
+    [-126, 0.85, 'cargo'], [-72, 1.0, 'sail'], [-32, 0.82, 'passenger'],
+    [18, 1.12, 'cargo'], [48, 0.9, 'sail'], [86, 1.0, 'passenger'], [126, 0.82, 'cargo']
+  ];
+  boatSpecs.forEach(function (b, i) {
+    const vessel = boat(b[0], b[1], b[2], i * 1.7);
+    if (b[2] !== 'sail') {
+      person(vessel, -1.8, 1.0, 0, 0.72, { mode: 'row', robe: i % 2 ? 0x6c5540 : 0x7b4937, hat: true, phase: i });
+      person(vessel, 1.5, 1.0, 0, 0.68, { mode: 'idle', robe: 0x4e5950, cap: true, phase: i + 2 });
+    } else {
+      person(vessel, -1.8, 1.0, 0, 0.72, { mode: 'idle', robe: 0x7b4937, hat: true, phase: i });
+    }
+  });
+
+  // 人物：行走、攤販、挑夫、橋上與河岸
+  const robeColors = [0x6c5540, 0x7b4937, 0x4e5950, 0x8a6a45, 0x59616a, 0x7c5145];
+  for (let i = 0; i < 34; i++) {
+    const x = range(-138, 138);
+    const z = riverZ(x) + (rnd() > 0.5 ? 1 : -1) * range(18, 23);
+    const axis = rnd() > 0.35 ? 'x' : 'z';
+    person(scene, x, 0.18, z, range(0.68, 0.95), {
+      mode: 'walk', axis: axis, min: axis === 'x' ? x - range(5, 14) : z - 3,
+      max: axis === 'x' ? x + range(5, 14) : z + 3, speed: range(0.35, 0.75),
+      robe: robeColors[i % robeColors.length], hat: i % 4 === 0, cap: i % 5 === 0,
+      carry: i % 7 === 0, phase: rnd() * 6
+    });
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = -66 + i * 5.2;
+    person(scene, x, 0.18, 15 + (i % 2) * 4, range(0.72, 0.95), {
+      mode: i % 3 === 0 ? 'walk' : 'idle', axis: 'x', min: x - 2, max: x + 2,
+      robe: robeColors[(i + 2) % robeColors.length], cap: i % 2 === 0, phase: i * 0.7
+    });
+  }
+  for (let i = 0; i < 7; i++) {
+    const z = -11 + i * 3.6;
+    const y = 1.0 + 4.8 * Math.sin((z / 29 + 0.5) * Math.PI) + 0.25;
+    person(scene, -10 + (i % 2 ? 1.1 : -1.1), y, riverZ(-10) + z, 0.72, {
+      mode: 'walk', axis: 'z', min: riverZ(-10) - 11, max: riverZ(-10) + 11,
+      robe: robeColors[i % robeColors.length], hat: i % 3 === 0, phase: i * 0.9, speed: 0.28
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    person(scene, -120 + i * 48, 0.18, riverZ(-120 + i * 48) + (i % 2 ? 11 : -11), 0.8, {
+      mode: 'idle', robe: robeColors[i % robeColors.length], hat: true, phase: i
+    });
+  }
+  //孩童與挑夫
+  for (let i = 0; i < 5; i++) {
+    person(scene, -50 + i * 23, 0.18, 20, 0.58, { mode: 'walk', axis: 'x', min: -55 + i * 23, max: -42 + i * 23, speed: 0.9, robe: 0x8a6a45, phase: i });
+  }
+  // 馬與騎士
+  for (let i = 0; i < 4; i++) {
+    const x = -78 + i * 52;
+    const z = riverZ(x) + 23;
+    horse(x, z, 0.85, i * 1.4);
+    person(scene, x, 1.55, z, 0.68, { mode: 'idle', robe: robeColors[i], cap: true, phase: i });
+  }
+  for (let i = 0; i < 9; i++) bird(range(-130, 130), range(-15, 15), i * 0.8);
+
+  // 手動鏡頭與長卷定位
+  const progress = document.getElementById('progress');
+  const thumbnail = document.getElementById('thumbnail');
+  const thumbnailView = document.getElementById('thumbnail-view');
+  const locationEl = document.getElementById('location');
+  const chapterEl = document.getElementById('chapter');
+  const progressLabel = document.getElementById('progress-label');
+  const chapters = [
+    { x: -120, name: '郊外 · 田野', label: '郊外 · 田野與柳岸' },
+    { x: -94, name: '城門 · 北宋東京', label: '城門 · 北宋東京' },
+    { x: -48, name: '街市 · 攤販與挑夫', label: '街市 · 攤販與挑夫' },
+    { x: -10, name: '虹橋 · 河上舟楫', label: '虹橋 · 河上舟楫' },
+    { x: 58, name: '河市 · 客棧與寺院', label: '河市 · 客棧與寺院' },
+    { x: 125, name: '村落 · 歸田', label: '村落 · 歸田與遠野' }
+  ];
+  function chapterFor(x) {
+    let found = chapters[0];
+    for (const c of chapters) if (x >= c.x - 22) found = c;
+    return found;
+  }
+  function updateUI() {
+    const p = clamp((controls.target.x + HALF) / LENGTH, 0, 1);
+    progress.value = Math.round(p * 1000);
+    progressLabel.textContent = String(Math.round(p * 100)).padStart(2, '0') + '%';
+    const chapter = chapterFor(controls.target.x);
+    chapterEl.textContent = chapter.label;
+    locationEl.textContent = chapter.name;
+    const distance = camera.position.distanceTo(controls.target);
+    const visible = clamp(distance * 1.18, 14, LENGTH);
+    let left = clamp((controls.target.x - visible / 2 + HALF) / LENGTH * 100, 0, 100);
+    let width = clamp(visible / LENGTH * 100, 3, 100);
+    if (left + width > 100) left = 100 - width;
+    thumbnailView.style.left = left + '%';
+    thumbnailView.style.width = width + '%';
+  }
+  function setScrollX(x) {
+    const next = clamp(x, -HALF + 8, HALF - 8);
+    const delta = next - controls.target.x;
+    controls.target.x = next;
+    camera.position.x += delta;
+    controls.update();
+    updateUI();
+  }
+  progress.addEventListener('input', function () {
+    setScrollX(-HALF + Number(progress.value) / 1000 * LENGTH);
+  });
+  let thumbnailDragging = false;
+  function seekThumbnail(event) {
+    const rect = thumbnail.getBoundingClientRect();
+    const p = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+    setScrollX(-HALF + p * LENGTH);
+  }
+  thumbnail.addEventListener('pointerdown', function (event) {
+    thumbnailDragging = true;
+    thumbnail.setPointerCapture(event.pointerId);
+    seekThumbnail(event);
+    event.preventDefault();
+  });
+  thumbnail.addEventListener('pointermove', function (event) {
+    if (thumbnailDragging) seekThumbnail(event);
+  });
+  thumbnail.addEventListener('pointerup', function () { thumbnailDragging = false; });
+  thumbnail.addEventListener('pointercancel', function () { thumbnailDragging = false; });
+  function zoomBy(factor) {
+    const offset = camera.position.clone().sub(controls.target).multiplyScalar(factor);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+    updateUI();
+  }
+  document.getElementById('zoom-in').addEventListener('click', function () { zoomBy(0.68); });
+  document.getElementById('zoom-out').addEventListener('click', function () { zoomBy(1.45); });
+  document.getElementById('reset-view').addEventListener('click', function () {
+    controls.target.copy(initialTarget);
+    camera.position.copy(initialTarget).add(initialOffset);
+    controls.update();
+    updateUI();
+  });
+  controls.addEventListener('change', updateUI);
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    updateUI();
+  });
+
+  const clock = new T.Clock();
+  function animatePeople(t) {
+    for (const p of animatedPeople) {
+      const g = p.group;
+      const phase = t * p.speed + p.phase;
+      if (p.mode === 'walk') {
+        const cycle = (phase % 2 + 2) % 2;
+        const forward = cycle < 1;
+        const amount = forward ? cycle : 2 - cycle;
+        const value = p.min + (p.max - p.min) * amount;
+        if (p.axis === 'x') {
+          g.position.x = value;
+          g.rotation.y = forward ? Math.PI / 2 : -Math.PI / 2;
+        } else {
+          g.position.z = value;
+          g.rotation.y = forward ? 0 : Math.PI;
+        }
+        g.position.y = p.base.y + Math.abs(Math.sin(phase * 5)) * 0.055;
+        p.legL.rotation.x = Math.sin(phase * 5) * 0.52;
+        p.legR.rotation.x = -Math.sin(phase * 5) * 0.52;
+        p.armL.rotation.x = -Math.sin(phase * 5) * 0.38;
+        p.armR.rotation.x = Math.sin(phase * 5) * 0.38;
+      } else if (p.mode === 'row') {
+        g.position.y = p.base.y + Math.sin(t * 2 + p.phase) * 0.06;
+        p.armL.rotation.x = -0.65 + Math.sin(t * 2.4 + p.phase) * 0.55;
+        p.armR.rotation.x = -0.65 - Math.sin(t * 2.4 + p.phase) * 0.55;
+        p.head.rotation.y = Math.sin(t * 0.7 + p.phase) * 0.18;
+      } else {
+        g.position.y = p.base.y + Math.sin(t * 1.7 + p.phase) * 0.025;
+        p.armL.rotation.x = Math.sin(t * 1.4 + p.phase) * 0.22 - (p.carry ? 0.6 : 0);
+        p.armR.rotation.x = -Math.sin(t * 1.4 + p.phase) * 0.22 - (p.carry ? 0.6 : 0);
+        p.armL.rotation.z = p.carry ? -0.8 : Math.sin(t * 0.8 + p.phase) * 0.08;
+        p.armR.rotation.z = p.carry ? 0.8 : -Math.sin(t * 0.8 + p.phase) * 0.08;
+        p.head.rotation.y = Math.sin(t * 0.65 + p.phase) * 0.28;
+        p.head.rotation.x = Math.sin(t * 0.9 + p.phase) * 0.06;
+        p.legL.rotation.x = Math.sin(t * 0.7 + p.phase) * 0.035;
+        p.legR.rotation.x = -Math.sin(t * 0.7 + p.phase) * 0.035;
+      }
+    }
+  }
+  function animateWorld(t) {
+    for (const b of animatedBoats) {
+      b.group.position.y = b.baseY + Math.sin(t * 1.25 + b.phase) * 0.13;
+      b.group.rotation.z = Math.sin(t * 0.8 + b.phase) * 0.018;
+      b.oars.forEach(function (oar, i) { oar.rotation.x = Math.sin(t * 2.0 + b.phase + i * Math.PI) * 0.32; });
+    }
+    for (const tree of animatedTrees) {
+      tree.group.rotation.z = Math.sin(t * 0.55 + tree.phase) * 0.008;
+      tree.leaves.forEach(function (leaf, i) { leaf.rotation.z = Math.sin(t * 0.9 + tree.phase + i) * 0.045; });
+    }
+    for (const a of animatedAnimals) {
+      a.legs.forEach(function (leg, i) { leg.rotation.x = Math.sin(t * 2.2 + a.phase + i * Math.PI) * 0.28; });
+      a.group.position.y = Math.abs(Math.sin(t * 2.2 + a.phase)) * 0.035;
+    }
+    for (const p of animatedProps) {
+      if (p.kind === 'bird') {
+        p.group.position.x = p.baseX + Math.sin(t * 0.18 + p.phase) * 12;
+        p.group.position.z = p.baseZ + Math.cos(t * 0.22 + p.phase) * 5;
+        p.group.position.y = 12 + Math.sin(t * 0.7 + p.phase) * 1.5;
+        p.left.rotation.z = Math.sin(t * 5 + p.phase) * 0.45;
+        p.right.rotation.z = -Math.sin(t * 5 + p.phase) * 0.45;
+      } else if (p.kind === 'cart') {
+        p.group.rotation.z = Math.sin(t * 0.6 + p.phase) * 0.004;
+      } else if (p.kind === 'ripple') {
+        p.group.position.x = p.baseX + Math.sin(t * 0.7 + p.phase) * 0.45;
+        p.group.scale.x = p.baseScaleX * (1 + Math.sin(t * 1.1 + p.phase) * 0.12);
+      }
+    }
+  }
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    animatePeople(t);
+    animateWorld(t);
+    controls.update();
+    renderer.render(scene, camera);
+    updateUI();
+  }
+  updateUI();
+  renderer.render(scene, camera);
+  document.getElementById('loading').style.opacity = '0';
+  setTimeout(function () { document.getElementById('loading').style.display = 'none'; }, 400);
+  window.__qingming = { scene: scene, camera: camera, controls: controls, people: animatedPeople.length, boats: animatedBoats.length, trees: animatedTrees.length, setScrollX: setScrollX };
+  animate();
+})();
+</script>
+</body>
+</html>
